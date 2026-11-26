@@ -12,11 +12,3 @@ Source statutes for this project, downloaded from the Attorney General's Chamber
 
 Stored in: `dataset/acts/`
 
-## Verification
-
-MD5 checksums recorded on download (see PROGRESS.MD, 4 Sept 2026) and re-verified against the files currently in `Acts/` on 5 Sept 2026 — all three match.
-
-To re-verify:
-```
-md5sum dataset/acts/*.pdf
-```
