@@ -3,13 +3,11 @@
 # Reads the results saved by d1-d4, so it makes no API calls. A step that has not been run yet is left out.
 
 import sys
-import csv
 import json
 from pathlib import Path
 
 RESULTS_DIR = Path("results")
-RESULTS_PATH = RESULTS_DIR / "d6_comparison.csv"
-SENSITIVITY_PATH = RESULTS_DIR / "d6_topk_sensitivity.csv"
+RESULTS_PATH = RESULTS_DIR / "d6_comparison.json"
 METHODS = ["bm25_only", "dense_only", "hybrid_no_rerank", "full"]
 # d1 config name for each top_k in the sensitivity table, with the default (main.CONFIG top_k = 5) in the middle
 SENSITIVITY_METHOD = "full"
@@ -51,18 +49,13 @@ if __name__ == "__main__":
     for name, values in table:
         print(f"  {name:<34}" + "".join(f"{values[m]:>18.3f}" for m in METHODS))
 
-    # CSV so the table can be opened in Excel or pasted into the thesis
-    with open(RESULTS_PATH, "w", encoding="utf-8-sig", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerow(["metric"] + METHODS)
-        for name, values in table:
-            writer.writerow([name] + [round(values[m], 4) for m in METHODS])
-    print(f"\nSaved to {RESULTS_PATH}")
+    output = {"comparison": {name: values for name, values in table}}
 
     # Top-k sensitivity: the proposed system with 3, 5 (default) and 10 sections passed to the model.
     # Retrieval recall at the same k comes from d2, since the top-k is the start of the same ranked list.
     if not (RESULTS_DIR / "d1_batch_run.json").exists():
-        sys.exit()
+        RESULTS_PATH.write_text(json.dumps(output, indent=2), encoding="utf-8")
+        sys.exit(f"\nSaved to {RESULTS_PATH}")
     sensitivity = []
     path = RESULTS_DIR / "d2_retrieval_metrics.json"
     if path.exists():
@@ -104,9 +97,7 @@ if __name__ == "__main__":
     print(f"  {'metric':<34}" + "".join(f"{label:>14}" for label in labels))
     for name, values in sensitivity:
         print(f"  {name:<34}" + "".join(f"{values[c]:>14.3f}" for c in TOP_K_CONFIGS))
-    with open(SENSITIVITY_PATH, "w", encoding="utf-8-sig", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerow(["metric"] + labels)
-        for name, values in sensitivity:
-            writer.writerow([name] + [round(values[c], 4) for c in TOP_K_CONFIGS])
-    print(f"\nSaved to {SENSITIVITY_PATH}")
+    output["topk_sensitivity"] = {name: {label: values[c] for label, c in zip(labels, TOP_K_CONFIGS)}
+                                  for name, values in sensitivity}
+    RESULTS_PATH.write_text(json.dumps(output, indent=2), encoding="utf-8")
+    print(f"\nSaved to {RESULTS_PATH}")

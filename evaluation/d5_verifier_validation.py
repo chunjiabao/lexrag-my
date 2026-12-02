@@ -3,16 +3,17 @@
 # Pipeline settings come from main.CONFIG, so the judge is the same one the pipeline uses.
 #
 # STEP = "build": takes 20 triples from the first attempts of the d1 batch run and 20 altered copies of correct
-#   sentences (the alterations use the Claude API), then writes results/d5_triples.csv for labelling.
-#   Fill the "label" column with supported or not_supported, and "second_label" for a second labeller if there is one.
+#   sentences (the alterations use the Claude API), then writes them to the "d5 Triples" sheet of
+#   results/evaluation_results.xlsx for labelling. Fill the "Human label" column with supported or not_supported,
+#   and "Second label" for a second labeller if there is one.
 # STEP = "score": runs the judge three times on every triple (uses the Claude API; the verdicts are saved, so this
 #   happens once) and compares the first run with the labels.
 
 import sys
-import csv
 import json
 import random
 from pathlib import Path
+import openpyxl
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -27,7 +28,8 @@ from c5_verify import check_support
 STEP = "build"                  # build | score
 
 BATCH_PATH = Path("results") / "d1_batch_run.json"
-TRIPLES_PATH = Path("results") / "d5_triples.csv"
+WORKBOOK_PATH = Path("results") / "evaluation_results.xlsx"
+TRIPLES_SHEET = "d5 Triples"
 JUDGE_PATH = Path("results") / "d5_judge_runs.json"
 RESULTS_PATH = Path("results") / "d5_verifier_validation.json"
 METHODS = ["bm25_only", "dense_only", "hybrid_no_rerank", "full"]
@@ -35,8 +37,12 @@ PER_METHOD = 5                  # 5 sampled and 5 altered triples from each meth
 CHANGE_TYPES = ["number", "condition", "party", "negation"]
 JUDGE_RUNS = 3
 SEED = 42                       # fixed so the same triples are sampled every time
-FIELDS = ["triple_id", "source", "method", "question_id", "cited_doc_id", "sentence", "quote", "change_type",
-          "original_sentence", "section_text", "label", "second_label"]
+# Sheet column header for each triple field, in sheet order
+COLUMNS = {"triple_id": "Triple", "source": "Source", "change_type": "Change type", "method": "Method",
+           "question_id": "Question", "cited_doc_id": "Cited doc_id", "sentence": "Sentence",
+           "changed_words": "Changed words", "label": "Human label", "notes": "Human notes",
+           "second_label": "Second label", "quote": "Quote", "original_sentence": "Original sentence",
+           "section_text": "Section text"}
 
 ALTER_PROMPT = """Role: You help build a test set for a citation checker on Malaysian statutory law.
 
@@ -64,9 +70,10 @@ ALTER_TOOL = {
 
 
 if __name__ == "__main__" and STEP == "build":
-    # Never overwrite a file that may already hold labels
-    if TRIPLES_PATH.exists():
-        sys.exit(f"{TRIPLES_PATH} already exists; delete it first to build a new set")
+    # Never overwrite a sheet that may already hold labels
+    workbook = openpyxl.load_workbook(WORKBOOK_PATH) if WORKBOOK_PATH.exists() else openpyxl.Workbook()
+    if TRIPLES_SHEET in workbook.sheetnames:
+        sys.exit(f"{WORKBOOK_PATH} already has a \"{TRIPLES_SHEET}\" sheet; delete it first to build a new set")
     with open(BATCH_PATH, encoding="utf-8") as f:
         runs = json.load(f)
     rng = random.Random(SEED)
@@ -102,24 +109,30 @@ if __name__ == "__main__" and STEP == "build":
 
     # Shuffle so the labeller cannot tell sampled from altered triples by their position
     rng.shuffle(triples)
-    TRIPLES_PATH.parent.mkdir(exist_ok=True)
-    # utf-8-sig so Excel shows curly quotes and dashes correctly
-    with open(TRIPLES_PATH, "w", encoding="utf-8-sig", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDS)
-        writer.writeheader()
-        for i, t in enumerate(triples, start=1):
-            s = t["sentence"]
-            writer.writerow({"triple_id": f"T{i:02d}", "source": t["source"], "method": t["method"],
-                             "question_id": t["question_id"], "cited_doc_id": s["cited_doc_id"], "sentence": s["text"],
-                             "quote": s["quote"], "change_type": t.get("change_type", ""),
-                             "original_sentence": t.get("original_sentence", ""),
-                             "section_text": get_chunk(s["cited_doc_id"])["full_text"], "label": "", "second_label": ""})
-    print(f"Saved {len(triples)} triples to {TRIPLES_PATH}; label them before running STEP = \"score\"")
+    sheet = workbook.create_sheet(TRIPLES_SHEET)
+    sheet.append(list(COLUMNS.values()))
+    for i, t in enumerate(triples, start=1):
+        s = t["sentence"]
+        row = {"triple_id": f"T{i:02d}", "source": t["source"], "method": t["method"],
+               "question_id": t["question_id"], "cited_doc_id": s["cited_doc_id"], "sentence": s["text"],
+               "quote": s["quote"], "change_type": t.get("change_type", ""),
+               "original_sentence": t.get("original_sentence", ""),
+               "section_text": get_chunk(s["cited_doc_id"])["full_text"]}
+        sheet.append([row.get(field, "") for field in COLUMNS])
+    WORKBOOK_PATH.parent.mkdir(exist_ok=True)
+    # openpyxl drops charts when it saves, so check the workbook's charts afterwards
+    workbook.save(WORKBOOK_PATH)
+    print(f"Saved {len(triples)} triples to the \"{TRIPLES_SHEET}\" sheet of {WORKBOOK_PATH}; "
+          f"label them before running STEP = \"score\"")
 
 
 if __name__ == "__main__" and STEP == "score":
-    with open(TRIPLES_PATH, encoding="utf-8-sig", newline="") as f:
-        triples = list(csv.DictReader(f))
+    # Read the sheet by its column headers; other columns in the sheet (such as the judge runs) are ignored
+    rows = openpyxl.load_workbook(WORKBOOK_PATH, read_only=True)[TRIPLES_SHEET].iter_rows(values_only=True)
+    fields = {header: field for field, header in COLUMNS.items()}
+    header = next(rows)
+    triples = [{fields[h]: "" if value is None else str(value) for h, value in zip(header, row) if h in fields}
+               for row in rows if row[0]]
     unlabelled = [t["triple_id"] for t in triples if t["label"].strip() not in ["supported", "not_supported"]]
     if unlabelled:
         sys.exit(f"Label every triple first (supported or not_supported); missing: {', '.join(unlabelled)}")
