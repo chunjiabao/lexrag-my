@@ -1,14 +1,3 @@
-# Validate the support check against human labels (Chapter 3, Section 3.7.5).
-# Run from the project root with: python evaluation/d5_verifier_validation.py
-# Pipeline settings come from main.CONFIG, so the judge is the same one the pipeline uses.
-#
-# STEP = "build": takes 20 triples from the first attempts of the d1 batch run and 20 altered copies of correct
-#   sentences (the alterations use the Claude API), then writes them to the "d5 Triples" sheet of
-#   results/evaluation_results.xlsx for labelling. Fill the "Human label" column with supported or not_supported,
-#   and "Second label" for a second labeller if there is one.
-# STEP = "score": runs the judge three times on every triple (uses the Claude API; the verdicts are saved, so this
-#   happens once) and compares the first run with the labels.
-
 import sys
 import json
 import random

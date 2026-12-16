@@ -1,8 +1,3 @@
-# LexRAG-MY: ask one question at a time and get a verified answer with its sources.
-# A sidebar switch flips between User (the plain page) and Developer (the same page plus the pipeline settings,
-# fault injection, process stats and raw JSON output).
-# Run from the project root with: streamlit run app.py
-
 import html
 import json
 import sys

@@ -1,7 +1,3 @@
-# Precision@k and Recall@k for the four retrieval methods (Chapter 3, Section 3.7).
-# Run from the project root with: python evaluation/d2_retrieval_metrics.py
-# Pipeline settings come from main.CONFIG, so the evaluation runs the same system as main.py.
-
 import sys
 import json
 import time

@@ -1,7 +1,3 @@
-# Citation verification metrics for the four retrieval methods (Chapter 3, Section 3.7.4).
-# Run from the project root with: python evaluation/d3_verification_metrics.py
-# Reads the batch run saved by d1_batch_run.py, so it makes no API calls.
-
 import sys
 import json
 from pathlib import Path

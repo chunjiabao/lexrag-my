@@ -1,7 +1,3 @@
-# Compare the four retrieval methods on every metric (Chapter 3, Section 3.7.6, Table 3.5).
-# Run from the project root with: python evaluation/d6_comparison.py
-# Reads the results saved by d1-d4, so it makes no API calls. A step that has not been run yet is left out.
-
 import sys
 import json
 from pathlib import Path

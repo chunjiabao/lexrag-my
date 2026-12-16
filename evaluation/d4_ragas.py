@@ -1,10 +1,3 @@
-# RAGAS faithfulness and answer relevancy for the four retrieval methods (Chapter 3, Section 3.7.3).
-# Runs in its own environment, because RAGAS needs package versions that would break the retrieval models:
-#   venv-ragas\Scripts\python evaluation/d4_ragas.py
-# Reads the batch run saved by d1_batch_run.py and scores every in-scope answer that was displayed
-# (verified or verified_after_retry). Uses the Claude API as the RAGAS judge; scores are saved after every answer,
-# so a stopped run continues where it left off.
-
 import sys
 import json
 import asyncio

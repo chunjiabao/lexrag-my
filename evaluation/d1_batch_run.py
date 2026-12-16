@@ -1,7 +1,4 @@
-# Run every test question through the pipeline with each retrieval method (Chapter 3, Section 3.7).
-# Run from the project root with: python evaluation/d1_batch_run.py
-# Pipeline settings come from main.CONFIG, so the evaluation runs the same system as main.py.
-# Uses the Claude API. Results are saved after every run, so a stopped batch continues where it left off.
+
 
 import sys
 import json
