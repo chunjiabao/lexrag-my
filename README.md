@@ -18,22 +18,7 @@ Each sentence of an answer cites one statutory section and carries a quote from 
 
 ## How it works
 
-```mermaid
-flowchart LR
-    Q[Question] --> B[BM25]
-    Q --> D[Dense retrieval]
-    B --> F[RRF fusion]
-    D --> F
-    F --> R[Cross-encoder reranker]
-    R --> X[Top 5 sections + cross-references]
-    X --> G[Claude Haiku 4.5 answer]
-    G --> V{Provenance, quote match, support check}
-    V -- pass --> A[Verified answer with sources]
-    V -- fail --> RG[One stricter retry]
-    RG --> V2{Checks again}
-    V2 -- pass --> A
-    V2 -- fail --> N[Insufficient information]
-```
+<p align="center"><img src="docs/architecture.png" alt="LexRAG-MY architecture" width="600"></p>
 
 1. **Indexing (run once).** The three Act PDFs are cleaned and split into 477 section-level chunks. Each chunk is indexed for BM25 and for dense retrieval (`BAAI/bge-small-en-v1.5` in ChromaDB).
 2. **Retrieval.** BM25 and dense results are fused with Reciprocal Rank Fusion (k = 60). The top 20 candidates are reranked with `BAAI/bge-reranker-base`, and the top 5 are kept. Sections those 5 refer to are added, one level deep.
